@@ -147,6 +147,49 @@
       </div>
     </section>
 
+    <!-- POST-TEST CONSENT SCREEN -->
+    <section class="screen hidden" id="screen-consent">
+      <div class="card consent-card">
+        <button class="btn btn-ghost btn-back" id="btn-back-consent" aria-label="Go back to the test"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+        <p class="eyebrow">Before your reveal</p>
+        <h1>Make this result yours.</h1>
+        <p class="lede">Choose the name or alias you would like to see with your result. Your answer choices are never included in any submission.</p>
+
+        <form id="result-consent-form" class="consent-form">
+          <label class="record-field" for="recipient-name">Name, alias, or nickname</label>
+          <input class="record-input" id="recipient-name" name="recipientName" type="text"
+            autocomplete="nickname" maxlength="100" required />
+
+          <label class="record-consent">
+            <input id="answer-consent" name="answerConsent" type="checkbox" required />
+            <span>I confirm that I gave these answers myself and consent to them being used to calculate and display this result.</span>
+          </label>
+
+          <details class="terms-box" id="terms-details">
+            <summary>Terms &amp; Privacy / Cookie Notice</summary>
+            <div>
+              <p>This platform is for curiosity and self-reflection, not diagnosis, employment, education, or any official decision. Its scores are estimates and may contain limitations or errors.</p>
+              <p>The site uses browser storage to remember theme preferences, recent scores, and unfinished test progress. It does not use advertising or analytics cookies.</p>
+              <p>If you opt into study recording, we collect the name or alias you enter, the test type, score and category breakdown, submission date and time, and an approximate location supplied by your browser. Browser location can be precise or approximate depending on your device and settings. Your individual answer choices are not submitted.</p>
+              <p>By revealing the result, you accept that it is provided for entertainment and informational purposes. You remain responsible for how you use or share it.</p>
+            </div>
+          </details>
+          <label class="record-consent">
+            <input id="terms-consent" name="termsConsent" type="checkbox" required />
+            <span>I have read and accept the Terms &amp; Privacy notice above.</span>
+          </label>
+          <label class="record-consent optional-consent">
+            <input id="study-consent" name="studyConsent" type="checkbox" />
+            <span>Optional: record my name or alias, approximate browser location, result, and submission date/time in the study sheet.</span>
+          </label>
+          <p class="record-location-status" id="consent-location-status" role="status"></p>
+
+          <button class="btn btn-primary" id="btn-reveal-result" type="submit">Reveal my result</button>
+          <p class="record-status" id="consent-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
     <!-- RESULTS SCREEN -->
     <section class="screen hidden" id="screen-results">
       <div class="card results-card">
@@ -155,6 +198,7 @@
         </button>
 
         <p class="eyebrow" id="result-eyebrow">Your Result</p>
+        <p class="recipient-line hidden" id="recipient-line"></p>
 
         <div class="score-ring-wrap">
           <svg class="score-ring" viewBox="0 0 200 200">
@@ -216,15 +260,14 @@
           <summary>Record this result in the study sheet</summary>
           <form id="record-result-form">
             <p class="record-result-note">
-              This sends your name, precise device coordinates, and test score to the study spreadsheet.
+              This sends your name or alias, approximate browser location, submission date and time, and test score to the study spreadsheet.
               Your answers are not sent. Nothing is shared unless you submit this form.
             </p>
-            <label class="record-field" for="record-name">Name</label>
+            <label class="record-field" for="record-name">Name or alias</label>
             <input class="record-input" id="record-name" name="name" type="text" autocomplete="name"
               maxlength="100" required />
             <div class="record-location">
-              <button class="btn btn-ghost" id="record-location-button" type="button">Use my location</button>
-              <span id="record-location-status" role="status">Location has not been shared.</span>
+              <span id="record-location-status" role="status">Location is requested automatically after consent.</span>
             </div>
             <label class="record-consent">
               <input id="record-consent" name="consent" type="checkbox" required />

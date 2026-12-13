@@ -17,6 +17,7 @@
   const homeScreen = document.getElementById("screen-home");
   const testInfoScreen = document.getElementById("screen-test-info");
   const testScreen = document.getElementById("screen-test");
+  const consentScreen = document.getElementById("screen-consent");
   const resultsScreen = document.getElementById("screen-results");
   const themeToggle = document.getElementById("theme-toggle");
 
@@ -49,6 +50,16 @@
   const btnSkip = document.getElementById("btn-skip");
   const btnFinish = document.getElementById("btn-finish");
 
+  // Post-test consent
+  const btnBackConsent = document.getElementById("btn-back-consent");
+  const resultConsentForm = document.getElementById("result-consent-form");
+  const recipientName = document.getElementById("recipient-name");
+  const answerConsent = document.getElementById("answer-consent");
+  const termsConsent = document.getElementById("terms-consent");
+  const studyConsent = document.getElementById("study-consent");
+  const consentLocationStatus = document.getElementById("consent-location-status");
+  const consentStatus = document.getElementById("consent-status");
+
   // Results screen
   const btnHome = document.getElementById("btn-home");
   const btnShare = document.getElementById("btn-share");
@@ -59,7 +70,6 @@
   const recordResult = document.getElementById("record-result");
   const recordResultForm = document.getElementById("record-result-form");
   const recordName = document.getElementById("record-name");
-  const recordLocationButton = document.getElementById("record-location-button");
   const recordLocationStatus = document.getElementById("record-location-status");
   const recordConsent = document.getElementById("record-consent");
   const recordWebsite = document.getElementById("record-website");
@@ -99,6 +109,7 @@
   let viewingShared = false; // results screen is showing someone else's shared link
   let resultLocation = null;
   let resultSubmissionId = "";
+  let resultRecipientName = "";
 
   // ---------- Utilities ----------
   const store = {
@@ -307,7 +318,7 @@
   // mode: "push" adds a browser history step (so the phone/browser Back button
   // returns to the previous screen), "replace" swaps the current step.
   function showScreen(screen, mode = "push") {
-    [homeScreen, testInfoScreen, testScreen, resultsScreen].forEach((s) => {
+    [homeScreen, testInfoScreen, testScreen, consentScreen, resultsScreen].forEach((s) => {
       s.classList.toggle("hidden", s !== screen);
     });
     document.body.dataset.screen = screen.id;
@@ -320,7 +331,7 @@
   let ownResult = null;         // the visitor's latest own result, to show again on Back/Forward
 
   function screenState(screen) {
-    const names = new Map([[homeScreen, "home"], [testInfoScreen, "info"], [testScreen, "test"], [resultsScreen, "results"]]);
+    const names = new Map([[homeScreen, "home"], [testInfoScreen, "info"], [testScreen, "test"], [consentScreen, "consent"], [resultsScreen, "results"]]);
     const state = { screen: names.get(screen) };
     if (currentTest && state.screen !== "home") state.testId = currentTest.id;
     if (state.screen === "results" && viewingShared) {
@@ -352,6 +363,8 @@
         const saved = loadProgress();
         if (saved && saved.test.id === state.testId) resumeTest();
         else goHome();
+      } else if (state.screen === "consent" && lastResult && lastResultTest) {
+        showConsentScreen(lastResultTest, lastResult);
       } else if (state.screen === "results" && ownResult && ownResult.test.id === state.testId) {
         showOwnResultAgain();
       } else if (state.screen === "shared" && state.code && showSharedResult(state.code)) {
@@ -981,7 +994,7 @@
     stopTimers();
     finishedAt = Math.min(Date.now(), endsAt);
     clearProgress();
-    showResults();
+    showConsentScreen(currentTest, computeResults());
   }
 
   async function goBackFromTest({ viaHistory = false } = {}) {
@@ -1148,25 +1161,113 @@
     });
   }
 
-  function showResults() {
-    const r = computeResults();
+  function showConsentScreen(test, r) {
     lastResult = r;
-    lastResultTest = currentTest;
-    lastShareUrl = `${siteUrl()}#r=${encodeResult(currentTest, r)}`;
+    lastResultTest = test;
+    lastShareUrl = `${siteUrl()}#r=${encodeResult(test, r)}`;
     viewingShared = false;
-    resultLocation = null;
     resultSubmissionId = createSubmissionId();
+    resultConsentForm.reset();
+    consentStatus.textContent = "";
+    showScreen(consentScreen, "replace");
+  }
+
+  function requestBrowserLocation() {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        consentLocationStatus.textContent = "This browser does not provide location.";
+        resolve(false);
+        return;
+      }
+      consentLocationStatus.textContent = "Requesting your approximate browser location…";
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resultLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracyMeters: Math.round(position.coords.accuracy),
+          };
+          consentLocationStatus.textContent =
+            `Location ready (approximate accuracy ±${resultLocation.accuracyMeters} m).`;
+          resolve(true);
+        },
+        (error) => {
+          resultLocation = null;
+          const messages = {
+            1: "Location permission was denied. Your result will still be shown.",
+            2: "Your location could not be determined. Your result will still be shown.",
+            3: "The location request timed out. Your result will still be shown.",
+          };
+          consentLocationStatus.textContent = messages[error.code] || "Location was unavailable. Your result will still be shown.";
+          resolve(false);
+        },
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
+      );
+    });
+  }
+
+  async function revealResults() {
+    const r = lastResult;
+    const test = lastResultTest;
+    if (!r || !test) return;
+    lastResult = r;
+    lastResultTest = test;
+    viewingShared = false;
+    resultRecipientName = recipientName.value.trim();
+    resultLocation = null;
     recordResultForm.reset();
-    recordLocationStatus.textContent = "Location has not been shared.";
+    recordName.value = resultRecipientName;
+    recordLocationStatus.textContent = "Location is requested automatically after consent.";
     recordStatus.textContent = "";
     recordSubmit.disabled = false;
     recordSubmit.textContent = "Submit result";
     recordResult.classList.toggle("hidden", !SHEETS_WEB_APP_URL);
     recordResult.open = false;
 
-    const previous = testHistory(currentTest.id);
+    if (studyConsent.checked && SHEETS_WEB_APP_URL) {
+      const located = await requestBrowserLocation();
+      if (located) {
+        recordConsent.checked = true;
+        const payload = {
+          submissionId: resultSubmissionId,
+          name: resultRecipientName,
+          latitude: resultLocation.latitude,
+          longitude: resultLocation.longitude,
+          accuracyMeters: resultLocation.accuracyMeters,
+          testId: test.id,
+          testTitle: test.title,
+          score: r.score,
+          scoreType: test.scoringType,
+          band: r.band,
+          percentile: r.percentile,
+          correctCount: r.correctCount,
+          totalQuestions: r.totalQuestions,
+          skippedCount: r.skippedCount,
+          elapsedSeconds: r.elapsedSeconds,
+          categories: r.categories,
+          consent: true,
+          website: "",
+        };
+        try {
+          await fetch(SHEETS_WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+          consentStatus.textContent = "Result and approximate location submitted.";
+        } catch (error) {
+          console.error("Could not submit test result to Google Sheets.", error);
+          consentStatus.textContent = "Could not submit the study result. Your result will still be shown.";
+        }
+      } else {
+        consentStatus.textContent = "Location unavailable; no study result was submitted.";
+      }
+    }
+
+    const previous = testHistory(test.id);
     const previousBest = previous.length ? Math.max(...previous.map((h) => h.score)) : null;
-    addHistory(currentTest.id, {
+    addHistory(test.id, {
       t: Date.now(),
       score: r.score,
       band: r.band,
@@ -1175,15 +1276,15 @@
       seconds: r.elapsedSeconds,
     });
 
-    renderResult(currentTest, r);
+    renderResult(test, r);
 
     const historyText = document.getElementById("history-text");
     if (previousBest === null) {
       historyText.textContent = "First attempt recorded.";
     } else if (r.score > previousBest) {
-      historyText.textContent = `New personal best (previous best ${scoreLabel(currentTest, previousBest)}).`;
+      historyText.textContent = `New personal best (previous best ${scoreLabel(test, previousBest)}).`;
     } else {
-      historyText.textContent = `Your best so far: ${scoreLabel(currentTest, Math.max(previousBest, r.score))}.`;
+      historyText.textContent = `Your best so far: ${scoreLabel(test, Math.max(previousBest, r.score))}.`;
     }
 
     document.getElementById("review").classList.remove("hidden");
@@ -1191,7 +1292,7 @@
     renderReview();
 
     btnRetake.textContent = "Retake Test";
-    ownResult = { test: currentTest, r, shareUrl: lastShareUrl, historyText: historyText.textContent };
+    ownResult = { test, r, shareUrl: lastShareUrl, historyText: historyText.textContent };
   }
 
   // Back/Forward onto your own results step: redraw it (a shared link may have replaced it).
@@ -1242,50 +1343,30 @@
     return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
-  function requestResultLocation() {
-    if (!navigator.geolocation) {
-      recordLocationStatus.textContent = "This browser does not support device location.";
-      return;
-    }
-    recordLocationButton.disabled = true;
-    recordLocationStatus.textContent = "Requesting location permission…";
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resultLocation = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracyMeters: Math.round(position.coords.accuracy),
-        };
-        recordLocationStatus.textContent =
-          `Location ready (±${resultLocation.accuracyMeters} m). Coordinates will be sent with your result.`;
-        recordLocationButton.disabled = false;
-      },
-      (error) => {
-        resultLocation = null;
-        const messages = {
-          1: "Location permission was denied. Allow it in your browser settings and try again.",
-          2: "Your location could not be determined. Try again where GPS is available.",
-          3: "The location request timed out. Please try again.",
-        };
-        recordLocationStatus.textContent = messages[error.code] || "Could not get your location. Please try again.";
-        recordLocationButton.disabled = false;
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
-  }
-
   async function submitResultToSheet(event) {
     event.preventDefault();
     if (!SHEETS_WEB_APP_URL) {
       recordStatus.textContent = "The spreadsheet connection has not been configured yet.";
       return;
     }
-    if (!lastResult || !lastResultTest || viewingShared || !resultLocation) {
-      recordStatus.textContent = "Get your location before submitting.";
+    if (!lastResult || !lastResultTest || viewingShared) {
+      recordStatus.textContent = "No result is available to submit.";
       return;
     }
     if (!recordConsent.checked) {
       recordStatus.textContent = "Please agree before sending your information.";
+      return;
+    }
+    if (!recordName.value.trim()) {
+      recordStatus.textContent = "Enter a name or alias before submitting.";
+      return;
+    }
+    if (!resultLocation) {
+      recordLocationStatus.textContent = "Requesting approximate browser location\u2026";
+      await requestBrowserLocation();
+    }
+    if (!resultLocation) {
+      recordStatus.textContent = "Location was not available, so the result was not recorded.";
       return;
     }
 
@@ -1311,8 +1392,7 @@
     };
 
     recordSubmit.disabled = true;
-    recordLocationButton.disabled = true;
-    recordStatus.textContent = "Sending your result…";
+    recordStatus.textContent = "Sending your result\u2026";
     try {
       await fetch(SHEETS_WEB_APP_URL, {
         method: "POST",
@@ -1326,7 +1406,6 @@
     } catch (error) {
       console.error("Could not submit test result to Google Sheets.", error);
       recordSubmit.disabled = false;
-      recordLocationButton.disabled = false;
       recordStatus.textContent = "Could not send the result. Check your connection and try again.";
     }
   }
@@ -1338,8 +1417,11 @@
     const isIq = test.scoringType === "iq";
     const percentileText = document.getElementById("percentile-text");
     const detailText = document.getElementById("detail-text");
+    const recipientLine = document.getElementById("recipient-line");
 
     document.getElementById("result-eyebrow").textContent = r.testTitle;
+    recipientLine.textContent = resultRecipientName ? `${resultRecipientName}, here is your result.` : "";
+    recipientLine.classList.toggle("hidden", !resultRecipientName);
     document.getElementById("score-number").textContent = r.score;
     document.getElementById("score-caption").textContent = isIq ? "Estimated IQ" : "Score %";
     document.getElementById("band-text").textContent = `Band: ${r.band}`;
@@ -1515,6 +1597,12 @@
 
     // Band + percentile
     let y = ringY + ringR + 88;
+    if (resultRecipientName) {
+      ctx.font = `700 34px ${display}`;
+      ctx.fillStyle = C.primary;
+      fitFont(ctx, `${resultRecipientName}'s result`, 700, 34, display, right - left);
+      ctx.fillText(`${resultRecipientName}'s result`, cx, y - 48);
+    }
     ctx.font = `700 50px ${display}`;
     ctx.fillStyle = C.text;
     ctx.fillText(r.band, cx, y);
@@ -1643,7 +1731,11 @@
 
   function resultSummary() {
     const r = lastResult;
-    const who = viewingShared ? "Someone scored" : "I scored";
+    const who = viewingShared
+      ? "Someone scored"
+      : resultRecipientName
+        ? `${resultRecipientName} scored`
+        : "I scored";
     if (lastResultTest.scoringType === "iq") {
       const pct = r.percentile !== null ? `, roughly the ${ordinal(r.percentile)} percentile by an assumed distribution` : "";
       return `${who} an estimated ${r.score} IQ on the ${r.testTitle} test (${r.band}${pct}). Can you beat it?`;
@@ -1681,7 +1773,11 @@
   btnFinish.addEventListener("click", requestFinish);
 
   btnHome.addEventListener("click", goHome);
-  recordLocationButton.addEventListener("click", requestResultLocation);
+  btnBackConsent.addEventListener("click", () => showTestInfo());
+  resultConsentForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    revealResults();
+  });
   recordResultForm.addEventListener("submit", submitResultToSheet);
   btnRetake.addEventListener("click", () => {
     if (viewingShared) {
