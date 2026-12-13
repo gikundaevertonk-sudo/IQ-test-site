@@ -11,6 +11,7 @@
   const KEY_HISTORY = "itp.history.v1";
   const KEY_THEME = "itp.theme.v2";
   const KEY_TAB_SEEN = "itp.sharetab.v1";
+  const SHEETS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw7ZonWJR_fQVDPwi0OVZ2qUaoZ7ixSp-soQ4_NeR-Xqx0mSss4_pZ0BiUcKYDbJUlv/exec";
 
   // Screen elements
   const homeScreen = document.getElementById("screen-home");
@@ -55,6 +56,15 @@
   const btnSaveImage = document.getElementById("btn-save-image");
   const btnSaveLabel = document.getElementById("btn-save-label");
   const btnRetake = document.getElementById("btn-retake");
+  const recordResult = document.getElementById("record-result");
+  const recordResultForm = document.getElementById("record-result-form");
+  const recordName = document.getElementById("record-name");
+  const recordLocationButton = document.getElementById("record-location-button");
+  const recordLocationStatus = document.getElementById("record-location-status");
+  const recordConsent = document.getElementById("record-consent");
+  const recordWebsite = document.getElementById("record-website");
+  const recordSubmit = document.getElementById("record-submit");
+  const recordStatus = document.getElementById("record-status");
   const btnShareSite = document.getElementById("btn-share-site");
   const btnShareSiteLabel = document.getElementById("btn-share-site-label");
   const srAnnouncer = document.getElementById("sr-announcer");
@@ -87,6 +97,8 @@
   let lastResultTest = null;
   let lastShareUrl = "";
   let viewingShared = false; // results screen is showing someone else's shared link
+  let resultLocation = null;
+  let resultSubmissionId = "";
 
   // ---------- Utilities ----------
   const store = {
@@ -1142,6 +1154,15 @@
     lastResultTest = currentTest;
     lastShareUrl = `${siteUrl()}#r=${encodeResult(currentTest, r)}`;
     viewingShared = false;
+    resultLocation = null;
+    resultSubmissionId = createSubmissionId();
+    recordResultForm.reset();
+    recordLocationStatus.textContent = "Location has not been shared.";
+    recordStatus.textContent = "";
+    recordSubmit.disabled = false;
+    recordSubmit.textContent = "Submit result";
+    recordResult.classList.toggle("hidden", !SHEETS_WEB_APP_URL);
+    recordResult.open = false;
 
     const previous = testHistory(currentTest.id);
     const previousBest = previous.length ? Math.max(...previous.map((h) => h.score)) : null;
@@ -1180,6 +1201,7 @@
     lastResultTest = ownResult.test;
     lastShareUrl = ownResult.shareUrl;
     viewingShared = false;
+    recordResult.classList.toggle("hidden", !SHEETS_WEB_APP_URL);
     renderResult(ownResult.test, ownResult.r);
     document.getElementById("history-text").textContent = ownResult.historyText;
     document.getElementById("review").classList.remove("hidden");
@@ -1200,6 +1222,7 @@
     lastResultTest = shared.test;
     lastShareUrl = `${siteUrl()}#r=${code}`;
     viewingShared = true;
+    recordResult.classList.add("hidden");
 
     renderResult(shared.test, shared.result);
     document.getElementById("result-eyebrow").textContent = `Shared result · ${shared.test.title}`;
@@ -1210,6 +1233,102 @@
 
     btnRetake.textContent = "Take This Test";
     return true;
+  }
+
+  function createSubmissionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function requestResultLocation() {
+    if (!navigator.geolocation) {
+      recordLocationStatus.textContent = "This browser does not support device location.";
+      return;
+    }
+    recordLocationButton.disabled = true;
+    recordLocationStatus.textContent = "Requesting location permission…";
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resultLocation = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: Math.round(position.coords.accuracy),
+        };
+        recordLocationStatus.textContent =
+          `Location ready (±${resultLocation.accuracyMeters} m). Coordinates will be sent with your result.`;
+        recordLocationButton.disabled = false;
+      },
+      (error) => {
+        resultLocation = null;
+        const messages = {
+          1: "Location permission was denied. Allow it in your browser settings and try again.",
+          2: "Your location could not be determined. Try again where GPS is available.",
+          3: "The location request timed out. Please try again.",
+        };
+        recordLocationStatus.textContent = messages[error.code] || "Could not get your location. Please try again.";
+        recordLocationButton.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  async function submitResultToSheet(event) {
+    event.preventDefault();
+    if (!SHEETS_WEB_APP_URL) {
+      recordStatus.textContent = "The spreadsheet connection has not been configured yet.";
+      return;
+    }
+    if (!lastResult || !lastResultTest || viewingShared || !resultLocation) {
+      recordStatus.textContent = "Get your location before submitting.";
+      return;
+    }
+    if (!recordConsent.checked) {
+      recordStatus.textContent = "Please agree before sending your information.";
+      return;
+    }
+
+    const payload = {
+      submissionId: resultSubmissionId,
+      name: recordName.value.trim(),
+      latitude: resultLocation.latitude,
+      longitude: resultLocation.longitude,
+      accuracyMeters: resultLocation.accuracyMeters,
+      testId: lastResultTest.id,
+      testTitle: lastResultTest.title,
+      score: lastResult.score,
+      scoreType: lastResultTest.scoringType,
+      band: lastResult.band,
+      percentile: lastResult.percentile,
+      correctCount: lastResult.correctCount,
+      totalQuestions: lastResult.totalQuestions,
+      skippedCount: lastResult.skippedCount,
+      elapsedSeconds: lastResult.elapsedSeconds,
+      categories: lastResult.categories,
+      consent: true,
+      website: recordWebsite.value,
+    };
+
+    recordSubmit.disabled = true;
+    recordLocationButton.disabled = true;
+    recordStatus.textContent = "Sending your result…";
+    try {
+      await fetch(SHEETS_WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      });
+      recordSubmit.textContent = "Request sent";
+      recordStatus.textContent =
+        "Request sent. Google does not provide this page a delivery confirmation; check the sheet before trying again.";
+    } catch (error) {
+      console.error("Could not submit test result to Google Sheets.", error);
+      recordSubmit.disabled = false;
+      recordLocationButton.disabled = false;
+      recordStatus.textContent = "Could not send the result. Check your connection and try again.";
+    }
   }
 
   function renderResult(test, r) {
@@ -1562,6 +1681,8 @@
   btnFinish.addEventListener("click", requestFinish);
 
   btnHome.addEventListener("click", goHome);
+  recordLocationButton.addEventListener("click", requestResultLocation);
+  recordResultForm.addEventListener("submit", submitResultToSheet);
   btnRetake.addEventListener("click", () => {
     if (viewingShared) {
       // A visitor from a shared link: show the test's intro rather than starting cold.

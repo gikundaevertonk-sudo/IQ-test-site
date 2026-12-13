@@ -677,6 +677,21 @@ body[data-screen="screen-test"] .share-tab { transform: translate(110%, -50%); }
 .results-actions { display: flex; gap: 12px; }
 .results-actions .btn { flex: 1; width: auto; }
 
+.record-result { margin: 0 0 24px; padding: 16px; text-align: left; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 16px; }
+.record-result summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+.record-result form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.record-result-note, .record-status { margin: 0; color: var(--text-muted); font-size: 13px; }
+.record-field { font-size: 13px; font-weight: 600; }
+.record-input { width: 100%; min-height: 44px; padding: 10px 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font: inherit; }
+.record-input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.record-location { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.record-location .btn, .record-result form > .btn { width: auto; }
+.record-location span { flex: 1; min-width: 180px; color: var(--text-muted); font-size: 12px; }
+.record-consent { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; }
+.record-consent input { margin-top: 3px; accent-color: var(--primary); }
+.record-trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.record-status { min-height: 1.3em; }
+
 /* ---------- Theme toggle ---------- */
 .theme-toggle {
   position: fixed;

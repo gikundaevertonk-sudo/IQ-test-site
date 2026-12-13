@@ -30,11 +30,12 @@
     }
   } catch (e) { /* storage unavailable: keep the light default */ }
 </script>
-<!-- Fonts load in parallel with style.css (an @import inside the CSS made them wait for it). -->
+<!-- Keep remote fonts from blocking the local styles and app startup. -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
 <link rel="stylesheet" href="style.css" />
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'" />
 </head>
 <body data-screen="screen-home">
   <button class="btn btn-ghost theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme">
@@ -76,7 +77,7 @@
         <p class="disclaimer">
           Made for curiosity and self-reflection. These assessments are <strong>not</strong> clinically validated
           and should not be used for diagnosis, employment, education, or any official decision.
-          Scores and any in-progress test are stored only in this browser.
+          Scores and any in-progress test stay in this browser unless you choose to submit a completed result to the study spreadsheet.
         </p>
       </div>
     </section>
@@ -210,6 +211,33 @@
             <span id="btn-save-label">Save image</span>
           </button>
         </div>
+
+        <details class="record-result hidden" id="record-result">
+          <summary>Record this result in the study sheet</summary>
+          <form id="record-result-form">
+            <p class="record-result-note">
+              This sends your name, precise device coordinates, and test score to the study spreadsheet.
+              Your answers are not sent. Nothing is shared unless you submit this form.
+            </p>
+            <label class="record-field" for="record-name">Name</label>
+            <input class="record-input" id="record-name" name="name" type="text" autocomplete="name"
+              maxlength="100" required />
+            <div class="record-location">
+              <button class="btn btn-ghost" id="record-location-button" type="button">Use my location</button>
+              <span id="record-location-status" role="status">Location has not been shared.</span>
+            </div>
+            <label class="record-consent">
+              <input id="record-consent" name="consent" type="checkbox" required />
+              <span>I agree to send my name, location, and this test result to the spreadsheet.</span>
+            </label>
+            <div class="record-trap" aria-hidden="true">
+              <label for="record-website">Leave this field empty</label>
+              <input id="record-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+            <button class="btn btn-primary" id="record-submit" type="submit">Submit result</button>
+            <p class="record-status" id="record-status" role="status" aria-live="polite"></p>
+          </form>
+        </details>
 
         <div class="results-actions">
           <button class="btn btn-primary" id="btn-retake" type="button">Retake Test</button>
