@@ -632,6 +632,15 @@ body[data-screen="screen-test"] .share-tab { transform: translate(110%, -50%); }
 .map-chip.current { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 6px 14px -6px rgba(153, 64, 47, 0.7); }
 
 /* ---------- Results ---------- */
+.consent-card { text-align: left; position: relative; }
+.consent-card > .eyebrow, .consent-card > h1, .consent-card > .lede { text-align: center; }
+.consent-card .btn-back { top: 16px; left: 16px; }
+.consent-form { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.terms-box { padding: 12px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+.terms-box summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+.terms-box p { margin: 10px 0 0; color: var(--text-muted); line-height: 1.5; }
+.optional-consent { padding-top: 4px; }
+.recipient-line { margin: -8px 0 6px; color: var(--primary); font-family: "Space Grotesk", Georgia, serif; font-size: 20px; font-weight: 700; }
 .results-card { text-align: center; position: relative; }
 .results-card .eyebrow { margin-top: 20px; }
 
