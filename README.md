@@ -1,6 +1,6 @@
 # Intelligence Test Platform
 
-A static, client-side platform with 10 self-assessment cognitive tests. No accounts, no backend, no data leaves the browser.
+A static, client-side platform with 10 self-assessment cognitive tests. Test answers stay in the browser; participants can optionally submit their name, device location, and completed result to the linked Google Sheet.
 
 ## Run it
 
@@ -11,6 +11,19 @@ npm start        # same as: npx serve -l 8080
 ```
 
 `.vscode/launch.json` opens Chrome at `http://localhost:8080`, so start the server with the command above before using that launch configuration.
+
+## Connect the results spreadsheet
+
+The results page offers an optional submission form for the spreadsheet. The name field supports browser autofill, but participants can also type their name. Location is requested only after they click **Use my location** and allow the browser permission prompt; the sheet stores latitude, longitude, and reported accuracy (not a city name). The participant must check the consent box and submit. Test answers are never sent.
+
+To connect it:
+
+1. Open the spreadsheet and choose **Extensions → Apps Script**.
+2. Replace the editor contents with [`integrations/google-sheets/Code.gs`](integrations/google-sheets/Code.gs), save, and run `setupSheet()` once. Approve the requested spreadsheet access. This creates a `Test Results` tab with the expected columns.
+3. Choose **Deploy → New deployment → Web app**. Set **Execute as** to yourself and choose **Anyone** for access, then deploy and copy the web app URL ending in `/exec`.
+4. Paste that URL into `SHEETS_WEB_APP_URL` near the top of `script.js`, then publish the updated site. This repository's spreadsheet deployment is already configured there.
+
+The web app must be accessible to unauthenticated visitors for the static site to submit results. The endpoint validates fields and suppresses duplicate submission IDs, but it is public and can be targeted with fabricated rows; only deploy it if that tradeoff is acceptable. Google Apps Script does not provide this page a readable delivery receipt, so after submission the page asks participants to verify the row in the sheet. Precise location data is sensitive; share the spreadsheet only with people who should see it.
 
 ## The tests
 
